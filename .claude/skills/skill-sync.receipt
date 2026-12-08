@@ -21,7 +21,7 @@ dir = skills
 skill = bossmode
 
 source = https://github.com/joeharris76/skill-sync.git
-rev = 4c5abe5c7a96f955b7c04754e9830f157864af7b
+rev = 3332f0926b21e604cd889a786c39b1115149dd1b
 dir = skills
 skill = skill-sync
 
