@@ -1,80 +1,27 @@
 # External Harnesses
 
-Use these known-good direct configurations whenever an external harness is
-selected. Choose the documented command for the delegated role and use it
-directly. Only after an actual command failure may reactive diagnosis use
-`command -v` and the installed `--help` output to distinguish a missing binary
-from flag drift. Do not run those checks proactively.
+Procedure for dispatching work to an external harness. Commands, model IDs,
+and effort arguments are data, kept in `~/.agents/harnesses.md` (deployed from
+`deployment/global/harnesses.md`).
 
-- Worker commands require already-authorized write scope bounded by a sandbox,
-  workspace, or dedicated worktree. Confirmation automation in a documented
-  Worker command is allowed only within that bounded scope.
+**Only harnesses listed in `~/.agents/harnesses.md` may be launched.** A CLI on
+`PATH` is not permission. If that file is missing, use native subagents only.
+
+- Role to model, effort, and fallbacks come only from live OMP config
+  (`omp config get modelRoles --json`,
+  `omp config get retry.fallbackChains --json`). Never recall a model ID.
+- Worker commands run only within the authorized write scope (see
+  [Agent Execution](../SKILL.md)).
 - Reviewer commands use the declared **Hard Read-Only** or **Soft Read-Only**
-  classification. Reinforce Soft Read-Only with findings-only instructions that
-  forbid edits, commits, pushes, and other mutations.
+  classification from the harness file. Reinforce Soft Read-Only with
+  findings-only instructions that forbid edits, commits, pushes, and other
+  mutations.
 - Do not add flags that remove workspace, sandbox, or tool boundaries.
-
-## Frontier Lab Harnesses
-
-- **codex**
-  - Worker (Write): `codex exec -C "$WORKSPACE" --model "$MODEL" --sandbox workspace-write "$PROMPT"`
-  - Reviewer (Hard Read-Only): `codex exec -C "$WORKSPACE" --model "$MODEL" --sandbox read-only "$PROMPT"`
-  - Known-good models: `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-luna`
-  - Effort: Optional `-c model_reasoning_effort="<level>"`
-- **claude**
-  - Worker (Write): `(cd "$WORKSPACE" && claude --print --model "$MODEL" --effort "$EFFORT" "$PROMPT")`
-  - Reviewer (Hard Read-Only): `(cd "$WORKSPACE" && claude --print --tools Read,Grep,Glob --model "$MODEL" --effort "$EFFORT" "$PROMPT")`
-  - Known-good models: `claude-fable-5`, `claude-opus-5-5`, `claude-sonnet-5-5`
-- **agy**
-  - Worker (Write): `(cd "$WORKSPACE" && agy --model "$MODEL" --print="$PROMPT")`
-  - Reviewer (Soft Read-Only): `(cd "$WORKSPACE" && agy --model "$MODEL" --mode plan --print="$PROMPT")`
-  - Known-good models: `gemini-3.8-flash-high`, `gemini-3.8-flash-medium`, `gemini-3.8-flash-low`
-  - Note: Tier is the `-low` / `-medium` / `-high` model suffix. Never pass
-    `--effort` alongside a suffixed model: `agy` rejects the pair
-    (`--model X conflicts with --effort=Y`), including `--effort max`.
-  - Note: Headless `--print` runs cannot approve tool use. A prompt that needs
-    the reviewer to run commands (read the repo, run `git`) is auto-denied and
-    returns nothing with exit 0, so keep `agy` prompts self-contained with the
-    evidence inline. Live repo access needs a pre-authorized allow-rule in
-    `settings.json`; never `--dangerously-skip-permissions` on a Reviewer.
-- **grok**
-  - Worker (Write): `grok --cwd "$WORKSPACE" --single "$PROMPT" --model "$MODEL" --reasoning-effort "$EFFORT"`
-  - Reviewer (Soft Read-Only): `grok --cwd "$WORKSPACE" --single "$PROMPT" --model "$MODEL" --reasoning-effort "$EFFORT" --permission-mode plan`
-  - Known-good models: `grok-4.6`, `grok-4.5`
-- **muse**
-  - Worker (Write): `muse exec --workspace "$WORKSPACE" --disable-approval --model "$MODEL" --reasoning-effort "$EFFORT" "$PROMPT"`
-  - Reviewer (Hard Read-Only): `muse exec --workspace "$WORKSPACE" --disable-approval --disable-write --disable-shell --model "$MODEL" --reasoning-effort "$EFFORT" "$PROMPT"`
-  - Known-good models: `muse-spark-1.3-contributor`, `muse-spark-1.3`
-  - Note: Unset invalid credentials with `env -u META_API_KEY` before execution.
-
-## Extensible and Community Harnesses
-
-- **pi**
-  - Worker (Write): `(cd "$WORKSPACE" && pi --print --model "$MODEL" --thinking "$EFFORT" "$PROMPT")`
-  - Reviewer (Hard Read-Only): `(cd "$WORKSPACE" && pi --print --tools read,grep,find,ls --model "$MODEL" --thinking "$EFFORT" "$PROMPT")`
-  - Known-good models: `openai-codex/gpt-6-astra`, `openai-codex/gpt-6-sol`, `openai-codex/gpt-6-luna`, `anthropic/claude-fable-5`, `anthropic/claude-opus-5-5`, `anthropic/claude-sonnet-5`, `xai/grok-4.6`, `xai/grok-4.5`, `muse-spark/muse-spark-1.2-contributor`
-  - Note: pi's catalog lags the native CLIs. Use only IDs that
-    `pi --list-models` reports.
-- **jcode**
-  - Worker (Write): `jcode run -C "$WORKSPACE" --model "$MODEL" "$PROMPT"`
-  - Reviewer (Hard Read-Only): `jcode run -C "$WORKSPACE" --disable-base-tools --tools read --model "$MODEL" "$PROMPT"`
-  - Known-good models: `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6-luna`, `claude-fable-5`, `claude-opus-5-5`, `claude-sonnet-5-5`, `gemini-3.8-flash-tiered`, `muse-spark-1.3-contributor`
-- **goose**
-  - Worker (Write): `(cd "$WORKSPACE" && goose run --text "$PROMPT" --no-session --provider "$PROVIDER" --model "$MODEL")`
-  - Reviewer (Soft Read-Only): `(cd "$WORKSPACE" && goose review --prompt "$CRITERIA_FILE" --model "$MODEL")`
-- **prime-agent**
-  - Worker (Write): `prime-agent -p --cwd "$WORKSPACE" --provider "$PROVIDER" --model "$MODEL" --thinking "$EFFORT" "$PROMPT"`
-  - Reviewer (Hard Read-Only): `prime-agent -p --tools read,grep,find,ls --cwd "$WORKSPACE" --provider "$PROVIDER" --model "$MODEL" --thinking "$EFFORT" "$PROMPT"`
-- **opencode**
-  - Worker (Write): `(cd "$WORKSPACE" && opencode run -m "$MODEL" "$PROMPT")`
-  - Reviewer (Soft Read-Only): `(cd "$WORKSPACE" && opencode run --agent plan -m "$MODEL" "$PROMPT")`
-  - Note: Model format is `<provider>/<model>`.
-- **hermes**
-  - Worker (Write): `(cd "$WORKSPACE" && hermes chat -q "$PROMPT")`
-  - Reviewer (Hard Read-Only): `(cd "$WORKSPACE" && hermes chat -q --tools read,search "$PROMPT")`
-- **aider**
-  - Worker (Write): `(cd "$WORKSPACE" && aider --model "$MODEL" --message "$PROMPT" --yes-always --no-auto-commits)`
-  - Reviewer (Soft Read-Only): `(cd "$WORKSPACE" && aider --model "$MODEL" --message "$PROMPT" --chat-mode ask)`
+- External `omp` reviewers need the neutral launch directory, the trusted
+  `--config` overlay, and the tool-inventory preflight from the harness file
+  before dispatch. Without them, use another listed reviewer harness.
+- Non-OMP processes do not inherit OMP retry or quota settings. For ordinary
+  dispatches, attempt the role's configured fallbacks explicitly.
 
 ## Reviewer panels
 
@@ -85,17 +32,22 @@ diversity, and delivery requirements.
 
 ### Isolation
 
-Classify each member before dispatch:
+Classify each member before dispatch using the read-only classes in
+`~/.agents/harnesses.md`:
 
-| Classification | Harnesses | Workspace |
-|---|---|---|
-| Hard Read-Only | `codex --sandbox read-only`, `claude --tools Read,Grep,Glob`, `muse --disable-write --disable-shell`, `pi --tools read,...`, `jcode --tools read`, `prime-agent --tools read,...`, `hermes --tools read,search` | The reviewed worktree is acceptable. |
-| Soft Read-Only | `agy --mode plan`, `grok --permission-mode plan`, `opencode --agent plan`, `goose review`, `aider --chat-mode ask` | A dedicated detached worktree at the reviewed revision. |
+| Classification | Workspace |
+|---|---|
+| Hard Read-Only | The reviewed worktree is acceptable. |
+| Soft Read-Only | A dedicated detached worktree at the reviewed revision. |
 
 A Soft Read-Only mode is an instruction, not an enforced sandbox. Never run
 two Soft Read-Only members, or a Soft Read-Only member and any writer, in the
 same worktree at the same time. Create the isolation worktree from the exact
-revision under review and remove it after the panel reports:
+revision under review and remove it after the panel reports. Set `HARNESS`
+to the chosen harness and build `REVIEW_COMMAND` as a Bash argument array
+from its documented command after creating `REVIEW_WT`. For OMP, that array
+must use the clean `REVIEW_CWD` as `--cwd` and `REVIEW_WT` as `--add-dir`;
+complete its tool-inventory preflight before dispatch.
 
 ```bash
 # Create isolation worktree outside the repository to prevent nesting and collisions:
@@ -104,7 +56,12 @@ git -C "$WORKSPACE" worktree add --detach "$REVIEW_WT" "$REVISION"
 
 # Dispatch Soft Read-Only member in background in its own process group:
 set -m
-(cd "$REVIEW_WT" && ...) &
+LAUNCH_CWD="$REVIEW_WT"
+if [ "$HARNESS" = omp ]; then
+    LAUNCH_CWD="$REVIEW_CWD"
+fi
+[ "${#REVIEW_COMMAND[@]}" -gt 0 ] || exit 2
+(cd "$LAUNCH_CWD" && "${REVIEW_COMMAND[@]}") &
 REVIEW_PID=$!
 set +m
 
@@ -141,11 +98,21 @@ re-dispatched with weaker boundaries.
 
 ### Diversity
 
-Exclude models from the authoring agent's own family, because self-review does
-not add an independent viewpoint. When the author is a Claude model, review with
-`codex`, `grok`, `muse`, or `agy`. Keep the tier the work needs: Tier 1 for a
-final adversarial gate, Tier 2 for routine review. A user-named reviewer or a
-user-set effort overrides this default.
+Exclude models from the authoring agent's own family from every candidate: the
+role default, each fallback, and any user-suggested substitute. Self-review
+does not add an independent viewpoint. This filter covers live retry hops, not
+just the primary: an external `omp` reviewer inherits the global
+`retry.fallbackChains`, whose entries can belong to the author's family even
+when the primary is safe, so the reviewer overlay MUST set
+`retry.modelFallback: false` and a failed reviewer is reported absent rather
+than retried into an excluded family. Fail closed: if the filter leaves no
+eligible model, report the panel as blocked instead of reviewing with an
+excluded family member.
+
+Use the `review` role's configured effort; use maximum only when the user
+explicitly requires a final adversarial gate. A user-set effort overrides it. A
+user-named reviewer from the author's own family stays ineligible: report it
+as a gate blocker and offer a substitute rather than running it.
 
 ### Brief delivery
 
